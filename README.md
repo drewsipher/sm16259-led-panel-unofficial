@@ -27,7 +27,7 @@ generates the PWM itself, and it needs four things a plain HUB75 driver never se
 | A VSYNC command | A loaded frame is not shown until it arrives |
 
 The [datasheet](docs/SM16259-non-official-datasheet.pdf) has the full command table, register bits,
-data order, timing diagrams, a bring-up checklist and a list of what is still unknown. Each statement
+data order, timing diagrams, bit-by-bit register and connector drawings, a bring-up checklist and a list of what is still unknown. Each statement
 in it is marked as measured, inferred or from the official datasheet.
 
 ## Example code

@@ -359,8 +359,182 @@ def fig_frame_sequence():
     save("frame-sequence.svg", svg(8 + 5 * (w + gap), 140, body))
 
 
+
+# ---- bit-field diagrams ---------------------------------------------------------
+
+def bitfield(name, fields, example=None, caption=None, nbits=16, cell=36):
+    """A register drawn as a row of bit boxes, MSB on the left.
+    fields: [(msb, lsb, label, fill)]; example: value whose bits are printed
+    in the boxes (None leaves them empty)."""
+    left, top = 12, 22
+    width = left * 2 + nbits * cell
+    body = []
+    for i in range(nbits):
+        bit = nbits - 1 - i
+        x = left + i * cell
+        body.append(text(x + cell / 2, top - 6, str(bit), 9.5, GREY, "middle"))
+    for msb, lsb, label, fill in fields:
+        x = left + (nbits - 1 - msb) * cell
+        w = (msb - lsb + 1) * cell
+        body.append("<rect x='%g' y='%g' width='%g' height='30' fill='%s' stroke='%s' stroke-width='1.2'/>"
+                    % (x, top, w, fill, INK))
+        for b in range(msb, lsb, -1):
+            xb = left + (nbits - b) * cell
+            body.append("<line x1='%g' y1='%g' x2='%g' y2='%g' stroke='%s' stroke-width='0.6'/>"
+                        % (xb, top, xb, top + 30, GREY))
+        if example is not None:
+            for b in range(msb, lsb - 1, -1):
+                xb = left + (nbits - 1 - b) * cell + cell / 2
+                body.append(text(xb, top + 20, str((example >> b) & 1), 13, INK, "middle", "bold"))
+        # bracket and label below
+        body.append("<path d='M%g %g v6 H%g v-6' fill='none' stroke='%s' stroke-width='1'/>"
+                    % (x + 3, top + 34, x + w - 3, INK))
+        lines = label.split("\n")
+        for j, line in enumerate(lines):
+            body.append(text(x + w / 2, top + 54 + j * 12, line, 9.8, INK, "middle"))
+    height = top + 54 + 12 * max(len(f[2].split("\n")) for f in fields) + 4
+    if caption:
+        body.append(text(left, height + 8, caption, 10, BLUE))
+        height += 16
+    save(name, svg(width, height, body))
+
+
+F_KNOWN, F_PART, F_UNKNOWN, F_ZERO = "#dcfce7", "#fef3c7", "#f3f4f6", "#e0e7ff"
+
+
+def fig_bitfields():
+    bitfield("config1-bits.svg",
+             [(15, 15, "?", F_UNKNOWN), (14, 13, "row timing\nmode", F_PART),
+              (12, 8, "scan rows − 1", F_KNOWN), (7, 6, "?", F_UNKNOWN),
+              (5, 0, "current gain G5..G0", F_KNOWN)],
+             example=0x1F10,
+             caption="Example shown: 0x1F10 = normal row timing, 32 scan rows (31), gain 0x10 (25 %)")
+    bitfield("config2-bits.svg",
+             [(15, 15, "?", F_UNKNOWN), (14, 12, "read back\ninverted", F_PART), (11, 0, "function unknown", F_UNKNOWN)],
+             example=0x0000,
+             caption="Power-up contents: 0x0000 (which reads back as 0x7000)")
+    bitfield("word-bits.svg",
+             [(15, 2, "brightness, 14 bits, most significant bit sent first", F_KNOWN),
+              (1, 0, "sent as 0", F_ZERO)],
+             example=0x3FFC,
+             caption="Example shown: 0x3FFC, a quarter of full brightness")
+
+
+def fig_command_ladder():
+    """Every known command as an LE pulse against the same DCLK."""
+    commands = [(1, "1  data latch"), (2, "2  VSYNC"), (4, "4  write config 1"),
+                (5, "5  read config 1"), (8, "8  write config 2"), (10, "10  reset"),
+                (13, "13  read config 2"), (14, "14  pre-active")]
+    cycles, lead = 17, 1
+    step, left, top, row_h, amp = 13, 132, 30, 26, 13
+    width = left + cycles * 2 * step + 14
+    body = []
+    # clock on top, with the edge numbers
+    base = top + amp
+    pts = []
+    for k, lv in enumerate(clock(cycles)):
+        y = base - (amp if lv else 0)
+        pts += [(left + k * step, y), (left + (k + 1) * step, y)]
+    body.append(text(left - 10, base - 2, "DCLK", 11, INK, "end", "bold"))
+    body.append("<polyline fill='none' stroke='%s' stroke-width='1.6' points='%s'/>"
+                % (INK, " ".join("%.1f,%.1f" % q for q in pts)))
+    for c in range(1, 15):
+        x = left + ((lead + c - 1) * 2 + 1) * step
+        body.append(text(x + step / 2, top - 6, str(c), 9, GREY, "middle"))
+        body.append("<line x1='%g' y1='%g' x2='%g' y2='%g' stroke='%s' stroke-width='0.6' stroke-dasharray='2 3'/>"
+                    % (x, top, x, top + (len(commands) + 1) * row_h + 4, LIGHT))
+    for i, (n, label) in enumerate(commands):
+        base = top + (i + 1) * row_h + amp + 8
+        x0 = left
+        xa = left + lead * 2 * step
+        xb = left + (lead + n) * 2 * step
+        x1 = left + cycles * 2 * step
+        body.append(text(left - 10, base - 2, label, 10.5, BLUE, "end", "bold"))
+        body.append("<polyline fill='none' stroke='%s' stroke-width='1.6' points='%g,%g %g,%g %g,%g %g,%g %g,%g %g,%g'/>"
+                    % (BLUE, x0, base, xa, base, xa, base - amp, xb, base - amp, xb, base, x1, base))
+    body.append(text(left, top + (len(commands) + 1) * row_h + 22,
+                     "LE rises while DCLK is low and stays high across the numbered rising edges.", 10, GREY))
+    save("commands.svg", svg(width, top + (len(commands) + 1) * row_h + 30, body))
+
+
+def fig_frame_structure():
+    """How a frame nests: rows, groups, words, bits."""
+    W, left = 660, 12
+    body = [DEFS]
+
+    def bar(y, cells, title, note):
+        body.append(text(left, y - 6, title, 10.5, INK, "start", "bold"))
+        body.append(text(left + 84, y - 6, note, 9.5, GREY, "start"))
+        n = len(cells)
+        total = sum(w for _, w, _ in cells)
+        x = left
+        spans = []
+        for label, w, fill in cells:
+            cw = (W - left) * w / total
+            body.append("<rect x='%g' y='%g' width='%g' height='24' fill='%s' stroke='%s' stroke-width='1'/>"
+                        % (x, y, cw, fill, INK))
+            body.append(text(x + cw / 2, y + 16, label, 9.8, INK, "middle"))
+            spans.append((x, cw))
+            x += cw
+        return spans
+
+    def zoom(y0, span, y1):
+        x, w = span
+        body.append("<path d='M%g %g L%g %g M%g %g L%g %g' stroke='%s' stroke-width='0.8' stroke-dasharray='3 3' fill='none'/>"
+                    % (x, y0, left, y1, x + w, y0, W, y1, GREY))
+
+    a = bar(26, [("row 0", 1.3, "#eef2ff"), ("row 1", 1, "white"), ("row 2", 1, "white"), ("...", 2.2, "white"),
+                 ("row 31", 1, "white"), ("VSYNC", 0.8, "#fee2e2")],
+            "One frame", "32 rows, then a VSYNC command")
+    zoom(50, a[0], 82)
+    b = bar(82, [("OUT15", 1.3, "#eef2ff"), ("OUT14", 1, "white"), ("OUT13", 1, "white"), ("...", 2.6, "white"),
+                 ("OUT1", 1, "white"), ("OUT0", 1, "white")],
+            "One row", "16 groups: one per driver output, 15 first")
+    zoom(106, b[0], 138)
+    c = bar(138, [("chip 4 (farthest)", 1, "#eef2ff"), ("chip 3", 1, "white"), ("chip 2", 1, "white"),
+                  ("chip 1 (nearest the input)", 1, "white")],
+            "One group", "one 16-bit word per chip; LE is high for the very last clock (red) = data latch")
+    body.append("<rect x='%g' y='138' width='7' height='24' fill='%s'/>" % (W - 7, RED))
+    zoom(162, c[0], 194)
+    bar(194, [("bit 15", 1, "#eef2ff")] + [(str(i), 0.62, "white") for i in range(14, 1, -1)] +
+        [("0", 0.62, "#e0e7ff"), ("0", 0.62, "#e0e7ff")],
+        "One word", "most significant bit first; one bit per DCLK rising edge")
+    body.append(text(left, 240, "All six data lines (R1 G1 B1 R2 G2 B2) carry their own word at the same time.", 10, GREY))
+    save("frame-structure.svg", svg(W + 6, 248, body))
+
+
+def fig_hub75():
+    """The 16-pin connector with what each pin does on this panel."""
+    pins = [("R1", "red data, rows 0-31", RED), ("G1", "green data, rows 0-31", GREEN),
+            ("B1", "blue data, rows 0-31", BLUE), ("GND", "ground", GREY),
+            ("R2", "red data, rows 32-63", RED), ("G2", "green data, rows 32-63", GREEN),
+            ("B2", "blue data, rows 32-63", BLUE), ("E", "row address bit 4", INK),
+            ("A", "row address bit 0", INK), ("B", "row address bit 1", INK),
+            ("C", "row address bit 2", INK), ("D", "row address bit 3", INK),
+            ("CLK", "DCLK: data clock", INK), ("LAT", "LE: commands", INK),
+            ("OE", "GCLK: grayscale clock", "#b45309"), ("GND", "ground", GREY)]
+    cx, top, pitch = 330, 20, 26
+    body = ["<rect x='%g' y='%g' width='96' height='%g' rx='5' fill='#f3f4f6' stroke='%s' stroke-width='1.4'/>"
+            % (cx - 48, top - 6, 8 * pitch + 6, INK),
+            "<rect x='%g' y='%g' width='8' height='44' fill='white' stroke='%s' stroke-width='1.2'/>"
+            % (cx - 54, top + 3.2 * pitch, INK)]
+    for i, (name, role, colour) in enumerate(pins):
+        row, right = divmod(i, 2)
+        y = top + row * pitch + 10
+        x = cx + (22 if right else -22)
+        body.append("<circle cx='%g' cy='%g' r='8.5' fill='white' stroke='%s' stroke-width='1.2'/>" % (x, y, INK))
+        body.append(text(x, y + 3.5, str(i + 1), 8.5, INK, "middle"))
+        if right:
+            body.append(text(cx + 58, y + 4, name, 11, colour, "start", "bold"))
+            body.append(text(cx + 96, y + 4, role, 9.8, GREY, "start"))
+        else:
+            body.append(text(cx - 62, y + 4, name, 11, colour, "end", "bold"))
+            body.append(text(cx - 98, y + 4, role, 9.8, GREY, "end"))
+    body.append(text(cx, top + 8 * pitch + 18, "Input connector seen from the pin side, key notch on the left.",
+                     9.8, GREY, "middle"))
+    save("hub75.svg", svg(660, top + 8 * pitch + 28, body))
+
 if __name__ == "__main__":
-    fig_command()
     fig_register_write()
     fig_data_latch()
     fig_scan_row()
@@ -372,3 +546,7 @@ if __name__ == "__main__":
           " row period %.4f ms" % (1000 * sum(periods) / len(periods)))
     fig_panel_block()
     fig_frame_sequence()
+    fig_bitfields()
+    fig_command_ladder()
+    fig_frame_structure()
+    fig_hub75()

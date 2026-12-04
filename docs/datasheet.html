@@ -7,7 +7,7 @@
   @page {
     size: A4;
     margin: 17mm 16mm 18mm 16mm;
-    @bottom-left { content: "SM16259SJ non-official datasheet · rev 1.0 · 2026-12-04"; font: 8pt "DejaVu Sans", sans-serif; color: #6b7280; }
+    @bottom-left { content: "SM16259SJ non-official datasheet · rev 1.1 · 2026-12-04"; font: 8pt "DejaVu Sans", sans-serif; color: #6b7280; }
     @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "DejaVu Sans", sans-serif; color: #6b7280; }
   }
   html { font: 9.6pt/1.42 "DejaVu Sans", "Liberation Sans", Arial, sans-serif; color: #1b1f24; }
@@ -146,6 +146,12 @@ J2 (out). 24 × SM16259SJ, 8 × SM5166PC row drivers, 3 × MW245B buffers, 1 × 
 <span class="tag m">MEASURED</span>. All chips share DCLK, LE and GCLK.</figcaption>
 </figure>
 
+<figure>
+<img src="figures/hub75.svg" style="width:150mm">
+<figcaption><b>Figure 2.</b> The HUB75 input connector and what each pin does on this panel. The pin an ordinary panel
+uses as output enable carries the grayscale clock here.</figcaption>
+</figure>
+
 <h2>3. Commands</h2>
 
 <p>A command is sent by holding LE high while DCLK rises a set number of times. LE changes while DCLK is
@@ -153,8 +159,8 @@ low. Commands that carry data (data latch, the two config writes) are the tail o
 high for the last 1, 4 or 8 clocks of it. The others can be sent with the data lines idle.</p>
 
 <figure>
-<img src="figures/command.svg" style="width:128mm">
-<figcaption><b>Figure 2.</b> Two commands without data. Only the number of rising edges under LE matters.</figcaption>
+<img src="figures/commands.svg" style="width:150mm">
+<figcaption><b>Figure 3.</b> Every known command as an LE pulse. Only the number of DCLK rising edges under LE matters.</figcaption>
 </figure>
 
 <h2>4. Configuration registers</h2>
@@ -167,7 +173,7 @@ bits it holds when LE falls. Without the pre-active command the register does no
 
 <figure>
 <img src="figures/register-write.svg" style="width:148mm">
-<figcaption><b>Figure 3.</b> Writing 0x1F10 to config 1. The word for the last chip is shown; on the test panel three more
+<figcaption><b>Figure 4.</b> Writing 0x1F10 to config 1. The word for the last chip is shown; on the test panel three more
 identical words go before it with LE low.</figcaption>
 </figure>
 
@@ -180,12 +186,16 @@ and data are wired correctly before any LED lights.</p>
 
 <figure>
 <img src="figures/readback-capture.svg" style="width:178mm">
-<figcaption><b>Figure 4.</b> Logic-analyzer capture from the test panel (50 MS/s, 1 MHz clock): read config 1 after writing
+<figcaption><b>Figure 5.</b> Logic-analyzer capture from the test panel (50 MS/s, 1 MHz clock): read config 1 after writing
 0x1F10. SDO is the R1 pin of the output connector. Zeros were shifted in beforehand, so everything on
 SDO is the chips' answer.</figcaption>
 </figure>
 
 <h3>Config register 1</h3>
+<figure>
+<img src="figures/config1-bits.svg" style="width:160mm">
+<figcaption><b>Figure 6.</b> Config register 1. Green: measured. Yellow: partly understood. Grey: unknown.</figcaption>
+</figure>
 <table>
 <tr><th style="width:11%">Bits</th><th style="width:23%">Field</th><th>Meaning</th><th style="width:13%"></th></tr>
 <tr><td class="c">15</td><td>—</td><td>Stores what is written. No visible effect.</td><td><span class="tag u">UNKNOWN</span></td></tr>
@@ -205,12 +215,21 @@ All 16 bits read back as written.</p>
 <p>Reads <code>0x7000</code> after power-up. Bits 14..12 read back inverted, so that is a stored value of
 <code>0x0000</code>; writing <code>0x0000</code> restores it <span class="tag m">MEASURED</span>. What the bits do is
 <span class="tag u">UNKNOWN</span>. The panel works with the power-up value, so leave it alone.</p>
+<figure>
+<img src="figures/config2-bits.svg" style="width:160mm">
+<figcaption><b>Figure 7.</b> Config register 2.</figcaption>
+</figure>
 
 <h2>5. Frame data</h2>
 
 <p>The chips hold one 16-bit brightness value for every output on every scan row. A frame is sent as
 <b>rows × 16 groups</b>. Each group is 16 bits per chip in the chain (64 bits on the test panel) followed by
 a data latch, and carries the value of one output number for all chips, for one row.</p>
+
+<figure>
+<img src="figures/frame-structure.svg" style="width:172mm">
+<figcaption><b>Figure 8.</b> How a frame is built up, for the test panel (32 rows, four chips per data line).</figcaption>
+</figure>
 
 <table>
 <tr><th style="width:26%">Order</th><th>Rule</th><th style="width:13%"></th></tr>
@@ -227,7 +246,12 @@ from the input connector.</p>
 
 <figure>
 <img src="figures/data-latch.svg" style="width:140mm">
-<figcaption><b>Figure 5.</b> The end of one group: the last two of four 16-bit words, with LE high for the final clock.</figcaption>
+<figcaption><b>Figure 9.</b> The end of one group: the last two of four 16-bit words, with LE high for the final clock.</figcaption>
+</figure>
+
+<figure>
+<img src="figures/word-bits.svg" style="width:160mm">
+<figcaption><b>Figure 10.</b> The 16-bit brightness word as sent in all tests.</figcaption>
 </figure>
 
 <div class="note">
@@ -250,7 +274,7 @@ pause after the 1027th pulse, with GCLK low.</p>
 
 <figure>
 <img src="figures/scan-row.svg" style="width:150mm">
-<figcaption><b>Figure 6.</b> The boundary between two rows. In the tests the pause was 8 half-clock periods with the address
+<figcaption><b>Figure 11.</b> The boundary between two rows. In the tests the pause was 8 half-clock periods with the address
 changing in the middle; its length is not critical as long as GCLK is low.</figcaption>
 </figure>
 
@@ -280,7 +304,7 @@ period of 1.0305 ms.</p>
 
 <figure>
 <img src="figures/frame-sequence.svg" style="width:176mm">
-<figcaption><b>Figure 7.</b> From power-up to a picture.</figcaption>
+<figcaption><b>Figure 12.</b> From power-up to a picture.</figcaption>
 </figure>
 
 <ol>
@@ -348,10 +372,10 @@ PWM clock and are a different scheme.</p>
 <li>SM16259SJ datasheet, Shenzhen Sunmoon Microelectronics, ITZWZOV1.1 (pinout, electrical data, current gain).</li>
 <li>MBI5153 datasheet and MBI5051/52/53 application note, Macroblock (the command set this chip follows).</li>
 <li>board707/DMD_STM32 and mrcodetastic/ESP32-PWM-MatrixPanel-DMA on GitHub (open drivers for related chips).</li>
-<li>The captures behind figure 4 and the pulse count in section 6 are in this repository under <code>docs/captures</code>.</li>
+<li>The captures behind figure 5 and the pulse count in section 6 are in this repository under <code>docs/captures</code>.</li>
 </ul>
 
-<p class="small" style="margin-top:5mm">Revision 1.0, 2026-12-04: first release. Measured and written up by drewsipher.
+<p class="small" style="margin-top:5mm">Revision 1.1, 2026-12-04: added bit-field, command, frame-structure and connector diagrams. Revision 1.0: first release. Measured and written up by drewsipher.
 Source, captures and example code: github.com/drewsipher/sm16259-led-panel-unofficial. Corrections and results from
 other panels are welcome there. Released under CC0 1.0 (public domain).</p>
 
