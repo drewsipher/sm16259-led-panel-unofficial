@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SM16259SJ non-official datasheet</title>
+<style>
+  @page {
+    size: A4;
+    margin: 17mm 16mm 18mm 16mm;
+    @bottom-left { content: "SM16259SJ non-official datasheet · rev 1.0 · 2026-12-04"; font: 8pt "DejaVu Sans", sans-serif; color: #6b7280; }
+    @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "DejaVu Sans", sans-serif; color: #6b7280; }
+  }
+  html { font: 9.6pt/1.42 "DejaVu Sans", "Liberation Sans", Arial, sans-serif; color: #1b1f24; }
+  body { margin: 0; }
+  h1 { font-size: 23pt; margin: 0 0 1mm; letter-spacing: -0.3pt; }
+  h2 { font-size: 13pt; margin: 7mm 0 2mm; padding-bottom: 1mm; border-bottom: 1.2pt solid #1b1f24; break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 4.5mm 0 1.2mm; break-after: avoid; }
+  p { margin: 0 0 2.2mm; }
+  ul, ol { margin: 0 0 2.2mm; padding-left: 5mm; }
+  li { margin-bottom: 0.8mm; }
+  code, .mono { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 8.8pt; }
+  table { border-collapse: collapse; width: 100%; margin: 1.5mm 0 3.5mm; font-size: 9pt; break-inside: avoid; }
+  th { text-align: left; background: #eef0f3; font-weight: 700; }
+  th, td { border: 0.6pt solid #b9bfc8; padding: 1.3mm 1.8mm; vertical-align: top; }
+  td.c, th.c { text-align: center; }
+  figure { margin: 2.5mm 0 4mm; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; }
+  figcaption { font-size: 8.6pt; color: #4b5563; margin-top: 1mm; text-align: left; }
+  .sub { font-size: 12.5pt; color: #374151; margin: 0 0 4mm; }
+  .banner { border: 1.4pt solid #b91c1c; background: #fef2f2; padding: 2.5mm 3.5mm; margin: 0 0 4mm; }
+  .banner b { color: #b91c1c; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 7mm; }
+  .tag { display: inline-block; font-size: 7.4pt; font-weight: 700; padding: 0.2mm 1.4mm; border-radius: 1.2mm; white-space: nowrap; }
+  .m { background: #dcfce7; color: #166534; }
+  .i { background: #fef3c7; color: #92400e; }
+  .o { background: #e0e7ff; color: #3730a3; }
+  .u { background: #f3f4f6; color: #4b5563; }
+  .key td { border: none; padding: 0.6mm 2mm 0.6mm 0; }
+  .note { background: #f6f7f9; border-left: 2.4pt solid #6b7280; padding: 1.8mm 3mm; margin: 2mm 0 3mm; break-inside: avoid; }
+  .break { break-before: page; }
+  .small { font-size: 8.6pt; color: #4b5563; }
+  pre { font: 8.4pt/1.35 "DejaVu Sans Mono", monospace; background: #f6f7f9; border: 0.6pt solid #d5d9df; padding: 2mm 3mm; margin: 1.5mm 0 3.5mm; break-inside: avoid; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+
+<h1>SM16259SJ</h1>
+<p class="sub">16-channel S-PWM constant-current LED driver with frame memory<br>
+<b>Non-official datasheet: control protocol, as measured</b></p>
+
+<div class="banner">
+<b>Non-official.</b> This document was not written, reviewed or endorsed by Shenzhen Sunmoon
+Microelectronics. The manufacturer's datasheet (SM16259SJ, ITZWZOV1.1) gives the pinout, electrical
+limits and current settings but does not describe the commands, registers or clocking needed to make
+the chip display anything. Everything about the protocol below was found by experiment on one panel
+model. Use it at your own risk and check it against your own hardware.
+</div>
+
+<div class="cols">
+<div>
+<h3 style="margin-top:0">In one paragraph</h3>
+<p>The SM16259 is not a shift-register driver, so ordinary HUB75 code shows nothing on it. It stores a
+whole frame of 16-bit brightness values and generates the PWM itself. It takes
+<b>commands as the number of DCLK rising edges while LE is high</b>, needs a
+<b>configuration register written</b> after an unlock command, needs a <b>grayscale clock (GCLK)
+with exactly 1027 pulses per scan row</b> on what a HUB75 panel calls OE, and shows a newly loaded
+frame only after a <b>VSYNC command</b>. The command set is that of the Macroblock MBI5153 with two
+numbers changed.</p>
+</div>
+<div>
+<h3 style="margin-top:0">How sure is each statement</h3>
+<table class="key">
+<tr><td><span class="tag m">MEASURED</span></td><td>Observed on the test panel: read back from the chips, seen on the LEDs with a camera, or counted on a logic analyzer.</td></tr>
+<tr><td><span class="tag i">INFERRED</span></td><td>Consistent with what was measured, or taken from the MBI5153 and followed without a separate test.</td></tr>
+<tr><td><span class="tag o">OFFICIAL</span></td><td>From the manufacturer's datasheet.</td></tr>
+<tr><td><span class="tag u">UNKNOWN</span></td><td>Not determined.</td></tr>
+</table>
+</div>
+</div>
+
+<h2>1. Quick reference</h2>
+
+<table>
+<tr><th style="width:17%">LE high for</th><th style="width:25%">Command</th><th>Effect</th><th style="width:13%"></th></tr>
+<tr><td class="c">1 clock</td><td>Data latch</td><td>Stores the 16 × N bits just shifted in (N chips in the chain) as brightness data for one output of each chip.</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td class="c">2 clocks</td><td>VSYNC</td><td>Displays the frame just loaded and restarts the row sequence at row 0. 3 clocks does the same.</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td class="c">4 clocks</td><td>Write config 1</td><td>The last 16 bits shifted into each chip become configuration register 1. Needs pre-active first.</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td class="c">5 clocks</td><td>Read config 1</td><td>Each chip loads register 1 into its shift register; it then comes out on SDO.</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td class="c">8 clocks</td><td>Write config 2</td><td>As write config 1, for register 2. Needs pre-active first.</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td class="c">13 clocks</td><td>Read config 2</td><td>As read config 1, for register 2.</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td class="c">10 clocks</td><td>Reset</td><td>Outputs go dark. The stored frame is shown again after the next VSYNC. Registers keep their values.</td><td><span class="tag i">INFERRED</span></td></tr>
+<tr><td class="c">14 clocks</td><td>Pre-active</td><td>Unlocks the next config write. A write without it is ignored.</td><td><span class="tag m">MEASURED</span></td></tr>
+</table>
+<p class="small">Command lengths 1 to 20 were each tried for a response on SDO: only 5 and 13 answer. What 6, 7, 9, 11, 12 and 15 and above do, if anything, is unknown.</p>
+
+<table>
+<tr><th style="width:36%">Key numbers</th><th>Value</th><th style="width:13%"></th></tr>
+<tr><td>GCLK pulses per scan row</td><td><b>1027</b>, exactly (config 1 bits 14..13 = 00)</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>Config 1 for a 32-row panel</td><td><code>0x1F00 | gain</code>, e.g. <code>0x1F10</code> for 25 % current</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>Frame data</td><td>rows × 16 groups of 16 × N bits, a data latch after each group</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>Brightness word</td><td>16 bits, most significant bit first</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>Read-back</td><td>First bit appears on SDO one clock after LE falls</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>Clock rates used</td><td>DCLK and GCLK at 1 MHz and at 4 MHz</td><td><span class="tag m">MEASURED</span></td></tr>
+</table>
+
+<h2>2. The chip and the test panel</h2>
+
+<div class="cols">
+<div>
+<h3 style="margin-top:0">Pins (QSOP24) <span class="tag o">OFFICIAL</span></h3>
+<table>
+<tr><th class="c">Pin</th><th>Name</th><th>Function</th></tr>
+<tr><td class="c">1</td><td>GND</td><td>Ground</td></tr>
+<tr><td class="c">2</td><td>SDI</td><td>Serial data in</td></tr>
+<tr><td class="c">3</td><td>DCLK</td><td>Data clock; data is taken on the rising edge</td></tr>
+<tr><td class="c">4</td><td>LE</td><td>Latch / command (internal pull-down)</td></tr>
+<tr><td class="c">5–20</td><td>OUT0–15</td><td>Constant-current outputs</td></tr>
+<tr><td class="c">21</td><td>GCLK</td><td>Grayscale clock</td></tr>
+<tr><td class="c">22</td><td>SDO</td><td>Serial data out, to the next chip's SDI</td></tr>
+<tr><td class="c">23</td><td>R-EXT</td><td>Current-setting resistor</td></tr>
+<tr><td class="c">24</td><td>VDD</td><td>3.3 V to 5 V supply</td></tr>
+</table>
+<p class="small">The same pinout as the Macroblock MBI5153.</p>
+</div>
+<div>
+<h3 style="margin-top:0">Test panel</h3>
+<p>Marked "32S 64x64 2121-V2.3": 64 × 64 RGB pixels, 1/32 scan, HUB75 connectors J1 (in) and
+J2 (out). 24 × SM16259SJ, 8 × SM5166PC row drivers, 3 × MW245B buffers, 1 × 74HC04.</p>
+<table>
+<tr><th>HUB75 pin</th><th>Reaches</th><th></th></tr>
+<tr><td>CLK (13)</td><td>DCLK of every chip</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>LAT (14)</td><td>LE of every chip</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td><b>OE (15)</b></td><td><b>GCLK of every chip</b></td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>R1 G1 B1 (1, 2, 3)</td><td>Data for rows 0–31</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>R2 G2 B2 (5, 6, 7)</td><td>Data for rows 32–63</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>A B C D E (9, 10, 11, 12, 8)</td><td>Row number in binary, A = bit 0</td><td><span class="tag m">MEASURED</span></td></tr>
+</table>
+<p class="small">These were established by what the panel does, not by tracing the board.</p>
+</div>
+</div>
+
+<figure>
+<img src="figures/panel-block.svg" style="width:128mm">
+<figcaption><b>Figure 1.</b> The test panel. Each of the six data inputs feeds a chain of four chips, so one data line carries
+4 × 16 = 64 bits per row of pixels and a bit sent in appears at the output connector 64 clocks later
+<span class="tag m">MEASURED</span>. All chips share DCLK, LE and GCLK.</figcaption>
+</figure>
+
+<h2>3. Commands</h2>
+
+<p>A command is sent by holding LE high while DCLK rises a set number of times. LE changes while DCLK is
+low. Commands that carry data (data latch, the two config writes) are the tail of a data burst: LE goes
+high for the last 1, 4 or 8 clocks of it. The others can be sent with the data lines idle.</p>
+
+<figure>
+<img src="figures/command.svg" style="width:128mm">
+<figcaption><b>Figure 2.</b> Two commands without data. Only the number of rising edges under LE matters.</figcaption>
+</figure>
+
+<h2>4. Configuration registers</h2>
+
+<h3>Writing</h3>
+<p>Send pre-active (14), then shift the 16-bit value once per chip in the chain, most significant bit
+first, and raise LE for the last 4 clocks (register 1) or 8 clocks (register 2). Every chip takes the 16
+bits it holds when LE falls. Without the pre-active command the register does not change
+<span class="tag m">MEASURED</span>. Only the exact lengths 4 and 8 write <span class="tag m">MEASURED</span>.</p>
+
+<figure>
+<img src="figures/register-write.svg" style="width:148mm">
+<figcaption><b>Figure 3.</b> Writing 0x1F10 to config 1. The word for the last chip is shown; on the test panel three more
+identical words go before it with LE low.</figcaption>
+</figure>
+
+<h3>Reading back</h3>
+<p>Send the read command (5 or 13) with the data lines low, then keep clocking. Each chip loads the
+register into its own shift register, so the values leave the chain's far end one after another, the last
+chip's first. The first bit appears <b>one clock after LE falls</b>. This needs a connection from the
+panel's output connector back to the controller, and it is the quickest way to prove that clock, latch
+and data are wired correctly before any LED lights.</p>
+
+<figure>
+<img src="figures/readback-capture.svg" style="width:178mm">
+<figcaption><b>Figure 4.</b> Logic-analyzer capture from the test panel (50 MS/s, 1 MHz clock): read config 1 after writing
+0x1F10. SDO is the R1 pin of the output connector. Zeros were shifted in beforehand, so everything on
+SDO is the chips' answer.</figcaption>
+</figure>
+
+<h3>Config register 1</h3>
+<table>
+<tr><th style="width:11%">Bits</th><th style="width:23%">Field</th><th>Meaning</th><th style="width:13%"></th></tr>
+<tr><td class="c">15</td><td>—</td><td>Stores what is written. No visible effect.</td><td><span class="tag u">UNKNOWN</span></td></tr>
+<tr><td class="c">14..13</td><td>Row timing mode</td><td>00 = 1027 GCLK per row. Other values make the chips step through their rows several times faster
+(with 01 the picture repeats 4 times across the panel, with 10 about 8 times, when the controller still sends 1027).
+The matching pulse counts were not found. Probably the "refresh rate ×2/4/8" feature in the manufacturer's feature list.</td><td><span class="tag m">MEASURED</span> in part</td></tr>
+<tr><td class="c">12..8</td><td>Scan rows − 1</td><td>31 for a 1/32-scan panel. With 15 the chips cycle through 16 rows.</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td class="c">7, 6</td><td>—</td><td>Store what is written. No visible effect, and no change in row timing.</td><td><span class="tag u">UNKNOWN</span></td></tr>
+<tr><td class="c">5..0</td><td>Current gain G5..G0</td><td>Gain = 2<sup>(2·G5 + G4)</sup> / 8 × (1 + (8·G3 + 4·G2 + 2·G1 + G0) / 16), from 12.5 % to 193.75 %.
+0x00 = 12.5 %, 0x10 = 25 %, 0x20 = 50 %, 0x30 = 100 %. Output current = gain × 9100 / R-EXT (mA).
+Brightness rises with the code as expected.</td><td><span class="tag o">OFFICIAL</span> <span class="tag m">MEASURED</span></td></tr>
+</table>
+<p>Value read after power-up, before any write: <code>0x1F30</code> (32 rows, gain 100 %) <span class="tag m">MEASURED</span>.
+All 16 bits read back as written.</p>
+
+<h3>Config register 2</h3>
+<p>Reads <code>0x7000</code> after power-up. Bits 14..12 read back inverted, so that is a stored value of
+<code>0x0000</code>; writing <code>0x0000</code> restores it <span class="tag m">MEASURED</span>. What the bits do is
+<span class="tag u">UNKNOWN</span>. The panel works with the power-up value, so leave it alone.</p>
+
+<h2>5. Frame data</h2>
+
+<p>The chips hold one 16-bit brightness value for every output on every scan row. A frame is sent as
+<b>rows × 16 groups</b>. Each group is 16 bits per chip in the chain (64 bits on the test panel) followed by
+a data latch, and carries the value of one output number for all chips, for one row.</p>
+
+<table>
+<tr><th style="width:26%">Order</th><th>Rule</th><th style="width:13%"></th></tr>
+<tr><td>Rows</td><td>Scan row 0 first, up to the last row.</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>Outputs within a row</td><td>OUT15 first, down to OUT0: sixteen groups per row.</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>Chips within a group</td><td>The chip farthest from the input first; its word is shifted through the others.</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>Bits within a word</td><td>Most significant bit first.</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>Data lines</td><td>All data inputs (R1, G1, B1, R2, G2, B2 on the test panel) are clocked together, one word each.</td><td><span class="tag m">MEASURED</span></td></tr>
+</table>
+
+<p>A 32-row panel with four chips per chain therefore takes 32 × 16 = 512 groups, 32 768 clocks, per frame.
+On the test panel the pixel at position x along a row is output (x mod 16) of chip (x ÷ 16), counting chips
+from the input connector.</p>
+
+<figure>
+<img src="figures/data-latch.svg" style="width:140mm">
+<figcaption><b>Figure 5.</b> The end of one group: the last two of four 16-bit words, with LE high for the final clock.</figcaption>
+</figure>
+
+<div class="note">
+<b>Brightness word.</b> All tests sent a 14-bit value in bits 15..2 with bits 1..0 at zero, as the MBI5153
+expects, and brightness follows the value smoothly. Whether this chip uses the two lowest bits (the
+manufacturer describes it as 16-bit) was not tested <span class="tag u">UNKNOWN</span>. Light output is proportional to the value, so
+apply a gamma curve (about 2.2) to ordinary image data first.
+</div>
+
+<p>GCLK was running whenever data was latched, and at least 50 GCLK pulses followed the last data latch
+before VSYNC. Both come from the MBI5153 documentation and were followed, not tested separately
+<span class="tag i">INFERRED</span>.</p>
+
+<h2>6. Scanning: the grayscale clock</h2>
+
+<p>The chips do not know which row is physically switched on. They count GCLK pulses and move to the
+next row of stored data after a fixed number, and the controller must change the row address in step.
+With config 1 bits 14..13 at 00 that number is <b>1027 pulses per row</b>. The address changes in a short
+pause after the 1027th pulse, with GCLK low.</p>
+
+<figure>
+<img src="figures/scan-row.svg" style="width:150mm">
+<figcaption><b>Figure 6.</b> The boundary between two rows. In the tests the pause was 8 half-clock periods with the address
+changing in the middle; its length is not critical as long as GCLK is low.</figcaption>
+</figure>
+
+<div class="cols">
+<div>
+<table>
+<tr><th>GCLK pulses per row sent</th><th>Picture on the panel</th></tr>
+<tr><td class="c">513</td><td>Every row shown twice, creeping sideways</td></tr>
+<tr><td class="c">1025</td><td>Correct, creeping 1.8 rows/s one way</td></tr>
+<tr><td class="c">1026</td><td>Correct, creeping 0.9 rows/s</td></tr>
+<tr><td class="c"><b>1027</b></td><td><b>Correct and still</b> (0.01 rows/s, within measurement error)</td></tr>
+<tr><td class="c">1028</td><td>Correct, creeping 0.9 rows/s the other way</td></tr>
+<tr><td class="c">1029</td><td>Correct, creeping 1.9 rows/s the other way</td></tr>
+</table>
+</div>
+<div>
+<p>How the count was found <span class="tag m">MEASURED</span>: one row was lit red and its position
+tracked by camera for seven seconds at each count, with GCLK at 1 MHz. A wrong count makes the chips'
+row counter slip against the address lines by one pulse per row, which shows as a slow, steady creep.
+A logic analyzer on the OE and A lines then counted 1027 pulses between address changes, and a row
+period of 1.0305 ms.</p>
+<p>The MBI5153 uses 513 (512 + 1); this chip behaves like 1024 + 3.</p>
+</div>
+</div>
+
+<h2>7. Putting a picture on the panel</h2>
+
+<figure>
+<img src="figures/frame-sequence.svg" style="width:176mm">
+<figcaption><b>Figure 7.</b> From power-up to a picture.</figcaption>
+</figure>
+
+<ol>
+<li><b>Configure.</b> Pre-active, then write config 1 = (rows − 1) &lt;&lt; 8 | gain. Config 2 can stay at its power-up value.</li>
+<li><b>Send the frame</b> as in section 5, with GCLK running.</li>
+<li><b>Let it settle</b> for at least 50 GCLK pulses, then stop GCLK low.</li>
+<li><b>VSYNC.</b> LE high for 2 clocks.</li>
+<li><b>Scan.</b> Starting at row 0: set the row address, send 1027 GCLK pulses, pause briefly with GCLK low, next row. Repeat for ever.</li>
+</ol>
+
+<p>For the next picture, send its data while the scan continues, then stop GCLK, send VSYNC and restart
+the scan from row 0. VSYNC resets the chips' own row and pulse counters, so the scan does not have to
+be stopped at a row boundary <span class="tag m">MEASURED</span>.</p>
+
+<div class="note">
+<b>A simpler arrangement for video</b> <span class="tag m">MEASURED</span>. Run DCLK alongside GCLK, one data clock per GCLK
+pulse and paused in the gap between rows. One pass over 32 rows then has 32 × 1027 = 32 864 data clocks,
+enough for the 32 768 of a whole frame. Send the frame during every pass and a VSYNC in the gap after
+the last row. Each pass displays the frame sent during the pass before, the panel never blanks, and
+changing the data bits changes the picture one pass later. At 4 MHz that is about 121 passes per second.
+</div>
+
+<h3>Bring-up checklist</h3>
+<table>
+<tr><th style="width:5%" class="c">#</th><th style="width:41%">Test</th><th>Expected result</th></tr>
+<tr><td class="c">1</td><td>Shift a single 1 into R1 with LE low and watch R1 on the output connector.</td><td>It comes out 16 × N clocks later (64 on the test panel).</td></tr>
+<tr><td class="c">2</td><td>Shift zeros in, send LE × 5, keep clocking zeros.</td><td>Config 1 of each chip appears, <code>0x1F30</code> after power-up.</td></tr>
+<tr><td class="c">3</td><td>Pre-active, write <code>0x1F10</code> with LE × 4, read again.</td><td><code>0x1F10</code> from every chip.</td></tr>
+<tr><td class="c">4</td><td>Full sequence with one row lit in one colour.</td><td>One still line. If it creeps, the GCLK count per row is off; if nothing lights, check that OE carries GCLK.</td></tr>
+</table>
+
+<h2>8. Conditions the measurements were made under</h2>
+
+<table>
+<tr><th style="width:36%">Item</th><th>Value</th></tr>
+<tr><td>Panel supply</td><td>4.5 V. About 110 mA with the panel dark (24 driver chips idle).</td></tr>
+<tr><td>Controller</td><td>Raspberry Pi Pico (RP2040), 3.3 V outputs wired straight to the HUB75 input, no level shifters.</td></tr>
+<tr><td>Logic levels</td><td>The chip's inputs want 0.7 × VDD for a high <span class="tag o">OFFICIAL</span>: 3.5 V at 5 V, 3.15 V at 4.5 V. On the panel the signals pass through the MW245B buffers first, whose thresholds were not measured. 3.3 V logic worked at 4.5 V; at 5 V use 74AHCT245 or 74HCT245 level shifters.</td></tr>
+<tr><td>Clocks</td><td>DCLK and GCLK both at 1 MHz and both at 4 MHz, 50 % duty, GCLK high while DCLK is low.</td></tr>
+<tr><td>Read-back</td><td>Output connector R1 through a 1 kΩ / 2.2 kΩ divider to a controller input.</td></tr>
+<tr><td>Instruments</td><td>DSLogic U3Pro16 logic analyzer at 50 MS/s; a webcam for the LED-side observations.</td></tr>
+<tr><td>Sample</td><td>One panel, one afternoon. Other board revisions or chip batches may differ.</td></tr>
+</table>
+<p>For absolute maximum ratings, supply and output current limits and timing limits, use the manufacturer's
+datasheet. It allows DCLK up to 30 MHz and GCLK up to 33 MHz at 5 V <span class="tag o">OFFICIAL</span>; nothing above 4 MHz
+was tried here.</p>
+
+<h2>9. Not yet known</h2>
+<ul>
+<li>The GCLK pulse counts that go with config 1 bits 14..13 = 01, 10 and 11, and whether those modes are the
+advertised refresh-rate multiplication.</li>
+<li>The function of config register 2, and of config 1 bits 15, 7 and 6.</li>
+<li>Whether the two lowest bits of the brightness word are used.</li>
+<li>What the untested command lengths do, including any open-circuit detection commands.</li>
+<li>The fastest clocks that work on a real panel, and the minimum pause between rows.</li>
+<li>Behaviour with several panels chained (longer chains mean 16 more bits per chip in every group and every register write).</li>
+</ul>
+
+<h2>10. Related parts and sources</h2>
+<p>The command lengths 1, 2, 4, 5, 8, 10 and 14 match the Macroblock MBI5153. The differences found are
+read config 2 (13 here, 9 on the MBI5153) and GCLK pulses per row (1027 here, 513 there). The FM6353 and
+ICN2153 use the same idea with other numbers; the FM6373, DP3264 and SM16380SH families use DCLK as the
+PWM clock and are a different scheme.</p>
+<ul class="small">
+<li>SM16259SJ datasheet, Shenzhen Sunmoon Microelectronics, ITZWZOV1.1 (pinout, electrical data, current gain).</li>
+<li>MBI5153 datasheet and MBI5051/52/53 application note, Macroblock (the command set this chip follows).</li>
+<li>board707/DMD_STM32 and mrcodetastic/ESP32-PWM-MatrixPanel-DMA on GitHub (open drivers for related chips).</li>
+<li>The captures behind figure 4 and the pulse count in section 6 are in this repository under <code>docs/captures</code>.</li>
+</ul>
+
+<p class="small" style="margin-top:5mm">Revision 1.0, 2026-12-04: first release. Measured and written up by drewsipher.
+Source, captures and example code: github.com/drewsipher/sm16259-led-panel-unofficial. Corrections and results from
+other panels are welcome there. Released under CC0 1.0 (public domain).</p>
+
+</body>
+</html>
