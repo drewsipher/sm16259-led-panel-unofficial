@@ -38,6 +38,8 @@
   .key td { border: none; padding: 0.6mm 2mm 0.6mm 0; }
   .note { background: #f6f7f9; border-left: 2.4pt solid #6b7280; padding: 1.8mm 3mm; margin: 2mm 0 3mm; break-inside: avoid; }
   .break { break-before: page; }
+  table.long { break-inside: auto; }
+  table.long tr { break-inside: avoid; }
   .small { font-size: 8.6pt; color: #4b5563; }
   pre { font: 8.4pt/1.35 "DejaVu Sans Mono", monospace; background: #f6f7f9; border: 0.6pt solid #d5d9df; padding: 2mm 3mm; margin: 1.5mm 0 3.5mm; break-inside: avoid; white-space: pre-wrap; }
 </style>
@@ -348,7 +350,7 @@ position again). Checked with a logic analyzer and by single frame changes.
 
 <h2>8. Conditions the measurements were made under</h2>
 
-<table>
+<table class="long">
 <tr><th style="width:36%">Item</th><th>Value</th></tr>
 <tr><td>Panel supply</td><td>4.5 V. About 110 mA with the panel dark (24 driver chips idle).</td></tr>
 <tr><td>Controller</td><td>Raspberry Pi Pico (RP2040), 3.3 V outputs wired straight to the HUB75 input, no level shifters.</td></tr>
