@@ -7,7 +7,7 @@
   @page {
     size: A4;
     margin: 17mm 16mm 18mm 16mm;
-    @bottom-left { content: "SM16259SJ non-official datasheet · rev 1.1 · 2026-12-04"; font: 8pt "DejaVu Sans", sans-serif; color: #6b7280; }
+    @bottom-left { content: "SM16259SJ non-official datasheet · rev 1.2 · 2026-12-04"; font: 8pt "DejaVu Sans", sans-serif; color: #6b7280; }
     @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "DejaVu Sans", sans-serif; color: #6b7280; }
   }
   html { font: 9.6pt/1.42 "DejaVu Sans", "Liberation Sans", Arial, sans-serif; color: #1b1f24; }
@@ -100,7 +100,7 @@ numbers changed.</p>
 <tr><td>Frame data</td><td>rows × 16 groups of 16 × N bits, a data latch after each group</td><td><span class="tag m">MEASURED</span></td></tr>
 <tr><td>Brightness word</td><td>16 bits, most significant bit first</td><td><span class="tag m">MEASURED</span></td></tr>
 <tr><td>Read-back</td><td>First bit appears on SDO one clock after LE falls</td><td><span class="tag m">MEASURED</span></td></tr>
-<tr><td>Clock rates used</td><td>DCLK and GCLK at 1 MHz and at 4 MHz</td><td><span class="tag m">MEASURED</span></td></tr>
+<tr><td>Clock rates that worked</td><td>DCLK and GCLK from 1 MHz to 15.6 MHz (20.8 MHz failed on the test wiring)</td><td><span class="tag m">MEASURED</span></td></tr>
 </table>
 
 <h2>2. The chip and the test panel</h2>
@@ -324,7 +324,8 @@ be stopped at a row boundary <span class="tag m">MEASURED</span>.</p>
 pulse and paused in the gap between rows. One pass over 32 rows then has 32 × 1027 = 32 864 data clocks,
 enough for the 32 768 of a whole frame. Send the frame during every pass and a VSYNC in the gap after
 the last row. Each pass displays the frame sent during the pass before, the panel never blanks, and
-changing the data bits changes the picture one pass later. At 4 MHz that is about 121 passes per second.
+changing the data bits changes the picture one pass later. At 4 MHz that is about 121 passes per second, at 7.8 MHz
+about 237. Video at 60 frames per second has been shown this way.
 </div>
 
 <h3>Bring-up checklist</h3>
@@ -343,14 +344,16 @@ changing the data bits changes the picture one pass later. At 4 MHz that is abou
 <tr><td>Panel supply</td><td>4.5 V. About 110 mA with the panel dark (24 driver chips idle).</td></tr>
 <tr><td>Controller</td><td>Raspberry Pi Pico (RP2040), 3.3 V outputs wired straight to the HUB75 input, no level shifters.</td></tr>
 <tr><td>Logic levels</td><td>The chip's inputs want 0.7 × VDD for a high <span class="tag o">OFFICIAL</span>: 3.5 V at 5 V, 3.15 V at 4.5 V. On the panel the signals pass through the MW245B buffers first, whose thresholds were not measured. 3.3 V logic worked at 4.5 V; at 5 V use 74AHCT245 or 74HCT245 level shifters.</td></tr>
-<tr><td>Clocks</td><td>DCLK and GCLK both at 1 MHz and both at 4 MHz, 50 % duty, GCLK high while DCLK is low.</td></tr>
+<tr><td>Clocks</td><td>DCLK and GCLK at the same frequency, 50 % duty, GCLK high while DCLK is low. A test picture was
+correct at 1, 3.9, 7.8, 10.4, 12.5 and 15.6 MHz, corrupted at 20.8 MHz and unusable at 31 MHz. That limit belongs to
+this setup (3.3 V signals on jumper wires into a 4.5 V panel), not necessarily to the chip.</td></tr>
 <tr><td>Read-back</td><td>Output connector R1 through a 1 kΩ / 2.2 kΩ divider to a controller input.</td></tr>
 <tr><td>Instruments</td><td>DSLogic U3Pro16 logic analyzer at 50 MS/s; a webcam for the LED-side observations.</td></tr>
 <tr><td>Sample</td><td>One panel, one afternoon. Other board revisions or chip batches may differ.</td></tr>
 </table>
 <p>For absolute maximum ratings, supply and output current limits and timing limits, use the manufacturer's
-datasheet. It allows DCLK up to 30 MHz and GCLK up to 33 MHz at 5 V <span class="tag o">OFFICIAL</span>; nothing above 4 MHz
-was tried here.</p>
+datasheet. It allows DCLK up to 30 MHz and GCLK up to 33 MHz at 5 V <span class="tag o">OFFICIAL</span>; nothing above 15.6 MHz
+worked here.</p>
 
 <h2>9. Not yet known</h2>
 <ul>
@@ -359,7 +362,7 @@ advertised refresh-rate multiplication.</li>
 <li>The function of config register 2, and of config 1 bits 15, 7 and 6.</li>
 <li>Whether the two lowest bits of the brightness word are used.</li>
 <li>What the untested command lengths do, including any open-circuit detection commands.</li>
-<li>The fastest clocks that work on a real panel, and the minimum pause between rows.</li>
+<li>The fastest clocks with proper 5 V level shifting, and the minimum pause between rows.</li>
 <li>Behaviour with several panels chained (longer chains mean 16 more bits per chip in every group and every register write).</li>
 </ul>
 
@@ -375,7 +378,7 @@ PWM clock and are a different scheme.</p>
 <li>The captures behind figure 5 and the pulse count in section 6 are in this repository under <code>docs/captures</code>.</li>
 </ul>
 
-<p class="small" style="margin-top:5mm">Revision 1.1, 2026-12-04: added bit-field, command, frame-structure and connector diagrams. Revision 1.0: first release. Measured and written up by drewsipher.
+<p class="small" style="margin-top:5mm">Revision 1.2, 2026-12-04: clock rates tested up to 31 MHz. Revision 1.1: added bit-field, command, frame-structure and connector diagrams. Revision 1.0: first release. Measured and written up by drewsipher.
 Source, captures and example code: github.com/drewsipher/sm16259-led-panel-unofficial. Corrections and results from
 other panels are welcome there. Released under CC0 1.0 (public domain).</p>
 
